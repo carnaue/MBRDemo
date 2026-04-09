@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Revenue Pipeline Cockpit</title>
+<style>
+  :root {
+    --bg-primary: #0f172a;
+    --bg-card: #1e293b;
+    --bg-card-hover: #253348;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --border: #334155;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --blue-accent: #3b82f6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 28px 40px;
+  }
+
+  /* Header */
+  .header { margin-bottom: 36px; }
+  .header h1 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  .header .subtitle {
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin-top: 4px;
+  }
+
+  /* Cards row */
+  .cards-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+
+  /* Question card */
+  .q-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    position: relative;
+    border-left: 4px solid var(--border);
+    transition: background 0.15s, transform 0.15s;
+    display: flex;
+    flex-direction: column;
+  }
+  .q-card.clickable:hover {
+    background: var(--bg-card-hover);
+    transform: translateY(-2px);
+    cursor: pointer;
+  }
+  .q-card.rag-green { border-left-color: var(--green); }
+  .q-card.rag-amber { border-left-color: var(--amber); }
+  .q-card.rag-red { border-left-color: var(--red); }
+
+  .q-card-question {
+    font-size: 13px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 500;
+    margin-bottom: 20px;
+    line-height: 1.4;
+  }
+
+  .q-card-hero-row {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .q-card-hero {
+    font-size: 52px;
+    font-weight: 700;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .q-card-trend {
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .q-card-trend.up { color: var(--green); }
+  .q-card-trend.down { color: var(--red); }
+  .q-card-trend.flat { color: var(--text-muted); }
+
+  .q-card-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 24px;
+  }
+  .q-card-metric {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .q-card-metric .label { color: var(--text-muted); }
+  .q-card-metric .value { color: var(--text-secondary); font-weight: 600; }
+  .q-card-metric .value.gap-neg { color: var(--red); }
+  .q-card-metric .value.gap-pos { color: var(--green); }
+
+  .q-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .q-card-rag {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .rag-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .rag-dot.green { background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,0.4); }
+  .rag-dot.amber { background: var(--amber); box-shadow: 0 0 8px rgba(245,158,11,0.4); }
+  .rag-dot.red { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,0.4); }
+  .rag-label { color: var(--text-muted); }
+
+  .drill-link {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue-accent);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: color 0.15s;
+  }
+  .drill-link:hover { color: #60a5fa; }
+  .drill-link.disabled {
+    color: var(--text-muted);
+    cursor: default;
+    pointer-events: none;
+  }
+  .coming-soon {
+    font-size: 10px;
+    background: var(--border);
+    color: var(--text-muted);
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-left: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    font-weight: 600;
+  }
+
+  /* Actions section */
+  .actions-section {
+    margin-top: 24px;
+  }
+  .actions-banner {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: background 0.15s, width 0.2s ease;
+    width: calc(33.333% - 16px);
+  }
+  .actions-banner:hover { background: var(--bg-card-hover); }
+  .actions-section.expanded .actions-banner { width: auto; }
+  .actions-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .actions-banner-arrow {
+    color: var(--text-muted);
+    font-size: 12px;
+    transition: transform 0.2s;
+  }
+  .actions-banner-arrow.open { transform: rotate(90deg); }
+  .actions-detail { display: none; margin-top: 12px; }
+  .actions-detail.open { display: block; }
+  .actions-header {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 10px;
+  }
+  .actions-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .actions-badge {
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(245,158,11,0.15);
+    color: var(--amber);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .actions-filter-bar {
+    display: flex;
+    gap: 4px;
+  }
+  .filter-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .filter-btn:hover { color: var(--text-primary); }
+  .filter-btn.active { background: var(--blue-accent); color: #fff; border-color: var(--blue-accent); }
+
+  .actions-table-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .actions-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .actions-table th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(15,23,42,0.4);
+  }
+  .actions-table td {
+    padding: 9px 14px;
+    border-bottom: 1px solid rgba(51,65,85,0.3);
+    color: var(--text-secondary);
+    vertical-align: top;
+  }
+  .actions-table tr:last-child td { border-bottom: none; }
+  .actions-table tr:hover td { background: rgba(51,65,85,0.15); }
+  .actions-table .col-month { width: 50px; }
+  .actions-table .col-region { width: 70px; }
+  .actions-table .col-product { width: 90px; }
+  .actions-table .col-owner { width: 180px; font-weight: 500; color: var(--text-primary); }
+  .actions-table .col-desc { color: var(--text-muted); line-height: 1.4; }
+  .actions-table .col-status { width: 80px; text-align: center; }
+  .status-pill {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    display: inline-block;
+  }
+  .status-pill.open { background: rgba(245,158,11,0.15); color: var(--amber); }
+  .status-pill.complete { background: rgba(34,197,94,0.15); color: var(--green); }
+
+  /* Horizon badge */
+  .horizon-badge {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 12px;
+    display: inline-block;
+  }
+  .horizon-badge.y1 { background: rgba(59,130,246,0.15); color: var(--blue-accent); }
+  .horizon-badge.fy { background: rgba(139,92,246,0.15); color: #8b5cf6; }
+  .horizon-badge.q1 { background: rgba(34,197,94,0.15); color: var(--green); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Revenue Pipeline Cockpit</h1>
+  <div class="subtitle">Lead Indicators &mdash; March 2026</div>
+</div>
+
+<div class="cards-row" id="cardsRow"></div>
+
+<div class="actions-section" id="actionsSection"></div>
+
+<script>
+// ===== SHARED DATA (same as detail dashboard) =====
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CURRENT_MONTH_IDX = 2;
+const ACV_TARGET = 141900000;
+const PIPEGEN_SPLIT = 0.50;
+const PIPEGEN_TARGET = ACV_TARGET * PIPEGEN_SPLIT;
+const MONTH_DIST = [0.07, 0.07, 0.12, 0.08, 0.08, 0.08, 0.09, 0.09, 0.08, 0.08, 0.08, 0.08];
+const REGION_SPLIT = { EMEA: 0.30, APAC: 0.20, AMERS: 0.50 };
+const PRODUCT_SPLIT = { Axiom: 0.35, Calypso: 0.25, Eclipse: 0.22, Surveillance: 0.18 };
+const REGIONS = ['EMEA','APAC','AMERS'];
+const PRODUCTS = ['Axiom','Calypso','Eclipse','Surveillance'];
+const GRAND_TOTAL_THRESHOLD = 0.10;
+
+const PERF_MULTIPLIERS = {
+  'EMEA-Axiom':        [0.75, 0.80, 1.05],
+  'EMEA-Calypso':      [0.90, 0.88, 0.95],
+  'EMEA-Eclipse':      [1.05, 1.10, 1.02],
+  'EMEA-Surveillance': [0.60, 0.65, 0.85],
+  'APAC-Axiom':        [0.85, 0.90, 1.15],
+  'APAC-Calypso':      [0.70, 0.72, 0.78],
+  'APAC-Eclipse':      [1.10, 1.05, 0.98],
+  'APAC-Surveillance': [0.95, 0.92, 1.08],
+  'AMERS-Axiom':       [0.92, 0.95, 1.10],
+  'AMERS-Calypso':     [1.05, 1.02, 1.08],
+  'AMERS-Eclipse':     [0.80, 0.78, 0.90],
+  'AMERS-Surveillance':[0.88, 0.85, 0.92],
+};
+
+// Compute Y+1 live data
+function computeY1() {
+  let cumTargetCurr = 0, cumActualCurr = 0;
+  let cumTargetPrev = 0, cumActualPrev = 0;
+
+  for (let m = 0; m <= CURRENT_MONTH_IDX; m++) {
+    let mTarget = 0, mActual = 0;
+    for (const r of REGIONS) {
+      for (const p of PRODUCTS) {
+        const base = PIPEGEN_TARGET * REGION_SPLIT[r] * PRODUCT_SPLIT[p];
+        const t = Math.round(base * MONTH_DIST[m]);
+        const a = Math.round(t * PERF_MULTIPLIERS[`${r}-${p}`][m]);
+        mTarget += t;
+        mActual += a;
+      }
+    }
+    cumTargetCurr += mTarget;
+    cumActualCurr += mActual;
+    if (m < CURRENT_MONTH_IDX) {
+      cumTargetPrev += mTarget;
+      cumActualPrev += mActual;
+    }
+  }
+
+  const coverageCurr = cumTargetCurr > 0 ? cumActualCurr / cumTargetCurr : 0;
+  const coveragePrev = cumTargetPrev > 0 ? cumActualPrev / cumTargetPrev : 0;
+  const trendPp = CURRENT_MONTH_IDX > 0 ? (coverageCurr - coveragePrev) * 100 : null;
+  const gap = cumActualCurr - cumTargetCurr;
+  const gapPct = cumTargetCurr > 0 ? Math.abs(gap) / cumTargetCurr : 0;
+
+  let rag = 'green';
+  if (gap < 0 && gapPct > GRAND_TOTAL_THRESHOLD) rag = 'red';
+  else if (gap < 0) rag = 'amber';
+
+  return {
+    coverage: coverageCurr,
+    trendPp,
+    pipeline: cumActualCurr,
+    target: cumTargetCurr,
+    gap,
+    rag,
+    live: true
+  };
+}
+
+function fmt$(val) {
+  if (Math.abs(val) >= 1e6) return '$' + (val / 1e6).toFixed(1) + 'M';
+  if (Math.abs(val) >= 1e3) return '$' + (val / 1e3).toFixed(0) + 'K';
+  return '$' + val.toFixed(0);
+}
+
+// Card definitions
+const cards = [
+  {
+    question: 'Are we building enough pipeline this year to hit next year\'s target?',
+    horizon: 'TY+1 Closing Horizon',
+    horizonClass: 'y1',
+    data: computeY1(),
+    link: 'detail.html',
+  },
+  {
+    question: 'Are we building enough pipeline this year to hit this year\'s target?',
+    horizon: 'TY Closing Horizon',
+    horizonClass: 'fy',
+    data: {
+      coverage: 0.847,
+      trendPp: 3.2,
+      pipeline: 38500000,
+      target: 45450000,
+      gap: -6950000,
+      rag: 'amber',
+      live: false
+    },
+    link: null,
+  },
+  {
+    question: 'Do we have enough pipeline to hit next quarter\'s target?',
+    horizon: 'TQ+1 Closing Horizon',
+    horizonClass: 'q1',
+    data: {
+      coverage: 1.12,
+      trendPp: -2.1,
+      pipeline: 42300000,
+      target: 37800000,
+      gap: 4500000,
+      rag: 'green',
+      live: false
+    },
+    link: null,
+  }
+];
+
+// Render
+function renderCards() {
+  const row = document.getElementById('cardsRow');
+  row.innerHTML = cards.map((c, i) => {
+    const d = c.data;
+    const covPct = (d.coverage * 100).toFixed(1);
+    const heroColor = d.rag === 'green' ? 'var(--green)' : d.rag === 'amber' ? 'var(--amber)' : 'var(--red)';
+    const trendDir = d.trendPp === null ? 'flat' : d.trendPp >= 0 ? 'up' : 'down';
+    const trendArrow = d.trendPp === null ? '&mdash;' : d.trendPp >= 0 ? '&#9650;' : '&#9660;';
+    const trendText = d.trendPp === null ? 'No prior month' : `${d.trendPp >= 0 ? '+' : ''}${d.trendPp.toFixed(1)}pp vs ${MONTHS[CURRENT_MONTH_IDX - 1]}`;
+    const gapClass = d.gap >= 0 ? 'gap-pos' : 'gap-neg';
+    const gapText = d.gap >= 0 ? `+${fmt$(d.gap)}` : `-${fmt$(Math.abs(d.gap))}`;
+    const ragLabel = d.rag === 'green' ? 'On Track' : d.rag === 'amber' ? 'At Risk' : 'Behind';
+    const clickable = c.link ? ' clickable' : '';
+    const drillHtml = c.link
+      ? `<a class="drill-link" href="${c.link}">Drill Down &rarr;</a>`
+      : `<span class="drill-link disabled">Drill Down &rarr; <span class="coming-soon">Coming Soon</span></span>`;
+
+    return `
+      <div class="q-card rag-${d.rag}${clickable}" ${c.link ? `onclick="window.location.href='${c.link}'"` : ''}>
+        <span class="horizon-badge ${c.horizonClass}">${c.horizon}</span>
+        <div class="q-card-question">${c.question}</div>
+        <div class="q-card-hero-row">
+          <div class="q-card-hero" style="color:${heroColor}">${covPct}%</div>
+          <div class="q-card-trend ${trendDir}">${trendArrow} ${trendText}</div>
+        </div>
+        <div class="q-card-metrics">
+          <div class="q-card-metric"><span class="label">Quality Pipeline</span><span class="value">${fmt$(d.pipeline)}</span></div>
+          <div class="q-card-metric"><span class="label">Target</span><span class="value">${fmt$(d.target)}</span></div>
+          <div class="q-card-metric"><span class="label">Variance</span><span class="value ${gapClass}">${gapText}</span></div>
+        </div>
+        <div class="q-card-footer">
+          <div class="q-card-rag"><span class="rag-dot ${d.rag}"></span><span class="rag-label">${ragLabel}</span></div>
+          ${drillHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ===== ACTIONS DATA =====
+const ACTIONS = {
+  'EMEA-Axiom-0': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Review EMEA Axiom pipeline coverage and identify top 5 deals to accelerate into Q2 close plan.', status: 'complete', date: '2026-01-12' },
+    { owner: 'Marketing EMEA', action: 'Launch Axiom-specific demand gen campaign targeting financial services vertical in DACH region.', status: 'complete', date: '2026-01-15' }
+  ],
+  'EMEA-Surveillance-0': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Conduct pipeline inspection with Surveillance AEs — qualify or kill stalled Stage 2 deals.', status: 'complete', date: '2026-01-18' },
+    { owner: 'Product Strategy', action: 'Prepare competitive displacement playbook for Surveillance vs. incumbent in EMEA market.', status: 'open', date: '2026-01-20' }
+  ],
+  'APAC-Axiom-0': [
+    { owner: 'S. Tanaka (APAC Head)', action: 'Align BDR team on Axiom ICP and increase outbound activity by 30% for Feb.', status: 'complete', date: '2026-01-14' }
+  ],
+  'APAC-Calypso-0': [
+    { owner: 'S. Tanaka (APAC Head)', action: 'Engage partner channel in ANZ to supplement direct Calypso pipeline sourcing.', status: 'open', date: '2026-01-22' },
+    { owner: 'BDR Team APAC', action: 'Run Calypso-focused outbound blitz targeting top 50 accounts in SEA.', status: 'complete', date: '2026-01-16' }
+  ],
+  'AMERS-Eclipse-0': [
+    { owner: 'R. Chen (AMERS Head)', action: 'Reassign 2 senior AEs from Calypso to Eclipse to address pipeline gap in enterprise segment.', status: 'open', date: '2026-01-25' },
+    { owner: 'GTM Coordinator', action: 'Schedule Eclipse product deep-dive for AMERS sales team — address win rate drop in Stage 3+.', status: 'complete', date: '2026-01-10' }
+  ],
+  'EMEA-Axiom-1': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Escalate 3 stalled enterprise deals to VP-level engagement. Target close by end of Q1.', status: 'open', date: '2026-02-08' }
+  ],
+  'EMEA-Surveillance-1': [
+    { owner: 'Marketing EMEA', action: 'Host Surveillance-focused roundtable event targeting UK public sector pipeline.', status: 'complete', date: '2026-02-12' },
+    { owner: 'BDR Team EMEA', action: 'Increase Surveillance outbound cadences by 40% — focus on competitive displacement accounts.', status: 'open', date: '2026-02-10' }
+  ],
+  'APAC-Calypso-1': [
+    { owner: 'S. Tanaka (APAC Head)', action: 'Review partner-sourced Calypso pipeline quality — 60% of Jan sourced pipe has not progressed.', status: 'open', date: '2026-02-15' }
+  ],
+  'AMERS-Eclipse-1': [
+    { owner: 'R. Chen (AMERS Head)', action: 'Run deal clinic on Eclipse pipeline — focus on conversion from Stage 2 to Stage 3.', status: 'complete', date: '2026-02-05' },
+    { owner: 'Product Strategy', action: 'Fast-track Eclipse integration with ServiceNow — top 3 lost deals cited this gap.', status: 'open', date: '2026-02-18' }
+  ],
+  'AMERS-Surveillance-1': [
+    { owner: 'GTM Coordinator', action: 'Coordinate joint Surveillance + Eclipse cross-sell motion for existing AMERS install base.', status: 'open', date: '2026-02-20' }
+  ],
+  'EMEA-Axiom-2': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Accelerate Q2 pipeline sourcing — bring forward planned EMEA SKO pipeline generation activities.', status: 'open', date: '2026-03-15' },
+    { owner: 'Marketing EMEA', action: 'Double down on Axiom digital campaign — reallocate budget from underperforming Calypso campaign.', status: 'complete', date: '2026-03-10' }
+  ],
+  'EMEA-Surveillance-2': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Assign dedicated Surveillance overlay specialist to support EMEA AEs on complex deals.', status: 'open', date: '2026-03-12' },
+    { owner: 'BDR Team EMEA', action: 'Target 20 net-new Surveillance accounts from recent industry conference leads.', status: 'open', date: '2026-03-14' },
+    { owner: 'Product Strategy', action: 'Deliver updated Surveillance ROI calculator for EMEA compliance use cases.', status: 'complete', date: '2026-03-08' }
+  ],
+  'APAC-Calypso-2': [
+    { owner: 'S. Tanaka (APAC Head)', action: 'Escalate partner performance issues — two ANZ partners have zero pipeline contribution YTD.', status: 'open', date: '2026-03-18' },
+    { owner: 'Marketing APAC', action: 'Launch Calypso webinar series targeting mid-market segment in Japan and Korea.', status: 'open', date: '2026-03-20' }
+  ],
+  'AMERS-Eclipse-2': [
+    { owner: 'R. Chen (AMERS Head)', action: 'Weekly deal review cadence for all Eclipse opps >$200K — direct CRO involvement on top 5.', status: 'open', date: '2026-03-05' },
+    { owner: 'Product Strategy', action: 'Release Eclipse competitive battle card update — address new entrant positioning.', status: 'complete', date: '2026-03-03' }
+  ],
+  'AMERS-Surveillance-2': [
+    { owner: 'GTM Coordinator', action: 'Coordinate Surveillance customer reference program — 3 references needed for enterprise pipeline.', status: 'open', date: '2026-03-16' },
+    { owner: 'R. Chen (AMERS Head)', action: 'Evaluate Surveillance territory realignment — current coverage model leaving mid-Atlantic underserved.', status: 'open', date: '2026-03-22' }
+  ]
+};
+
+// Flatten actions into a table-friendly list
+function getAllActions() {
+  const rows = [];
+  for (const [key, actions] of Object.entries(ACTIONS)) {
+    const parts = key.split('-');
+    const monthIdx = parseInt(parts.pop());
+    const product = parts.pop();
+    const region = parts.join('-');
+    for (const a of actions) {
+      rows.push({ month: MONTHS[monthIdx], region, product, owner: a.owner, action: a.action, status: a.status, date: a.date, monthIdx });
+    }
+  }
+  rows.sort((a, b) => b.monthIdx - a.monthIdx || a.region.localeCompare(b.region) || a.product.localeCompare(b.product));
+  return rows;
+}
+
+let actionFilter = 'all';
+
+function renderActionsSection() {
+  const allRows = getAllActions();
+  const filtered = actionFilter === 'all' ? allRows : allRows.filter(r => r.status === actionFilter);
+  const openCount = allRows.filter(r => r.status === 'open').length;
+  const completeCount = allRows.filter(r => r.status === 'complete').length;
+
+  const tableRows = filtered.map(r => `
+    <tr>
+      <td class="col-month">${r.month}</td>
+      <td class="col-region">${r.region}</td>
+      <td class="col-product">${r.product}</td>
+      <td class="col-owner">${r.owner}</td>
+      <td class="col-desc">${r.action}</td>
+      <td class="col-status"><span class="status-pill ${r.status}">${r.status}</span></td>
+    </tr>
+  `).join('');
+
+  const section = document.getElementById('actionsSection');
+  const wasOpen = section.classList.contains('expanded');
+  section.className = 'actions-section' + (wasOpen ? ' expanded' : '');
+
+  section.innerHTML = `
+    <div class="actions-banner" id="actionsBanner">
+      <div class="actions-banner-left">
+        <span class="actions-banner-arrow ${wasOpen ? 'open' : ''}" id="bannerArrow">&#9654;</span>
+        <span class="actions-title">Pipeline Actions</span>
+        <span class="actions-badge">${openCount} open</span>
+        <span style="color:var(--text-muted);font-size:12px">&middot; ${completeCount} complete &middot; ${allRows.length} total</span>
+      </div>
+    </div>
+    <div class="actions-detail ${wasOpen ? 'open' : ''}" id="actionsDetail">
+      <div class="actions-header">
+        <div class="actions-filter-bar">
+          <button class="filter-btn ${actionFilter === 'all' ? 'active' : ''}" data-filter="all">All (${allRows.length})</button>
+          <button class="filter-btn ${actionFilter === 'open' ? 'active' : ''}" data-filter="open">Open (${openCount})</button>
+          <button class="filter-btn ${actionFilter === 'complete' ? 'active' : ''}" data-filter="complete">Complete (${completeCount})</button>
+        </div>
+      </div>
+      <div class="actions-table-wrap">
+        <table class="actions-table">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Region</th>
+              <th>Product</th>
+              <th>Owner</th>
+              <th>Action</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  // Banner toggle
+  document.getElementById('actionsBanner').addEventListener('click', () => {
+    document.getElementById('actionsDetail').classList.toggle('open');
+    document.getElementById('bannerArrow').classList.toggle('open');
+    document.getElementById('actionsSection').classList.toggle('expanded');
+  });
+
+  // Filter button events
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      actionFilter = btn.dataset.filter;
+      renderActionsSection();
+    });
+  });
+}
+
+renderCards();
+renderActionsSection();
+</script>
+</body>
+</html>

@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MBR Pipeline Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg-primary: #0f172a;
+    --bg-card: #1e293b;
+    --bg-card-hover: #334155;
+    --bg-panel: #172032;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --border: #334155;
+    --border-panel: #f59e0b33;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --blue-accent: #3b82f6;
+    --purple-accent: #8b5cf6;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+  }
+
+  /* Two-column layout */
+  .page-layout {
+    display: flex;
+    min-height: 100vh;
+  }
+  .main-content {
+    flex: 1;
+    padding: 16px 24px;
+    min-width: 0;
+  }
+  .variables-panel {
+    background: var(--bg-panel);
+    border-left: 2px dashed var(--border-panel);
+    overflow-y: auto;
+    max-height: 100vh;
+    position: sticky;
+    top: 0;
+    flex-shrink: 0;
+    width: 44px;
+    min-width: 44px;
+    padding: 12px 10px;
+    overflow: hidden;
+  }
+  .variables-panel .panel-body { display: none; }
+  .variables-panel .panel-header h2,
+  .variables-panel .panel-header .panel-icon { display: none; }
+  .variables-panel.expanded {
+    width: 340px;
+    min-width: 340px;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .variables-panel.expanded .panel-body { display: block; }
+  .variables-panel.expanded .panel-header h2,
+  .variables-panel.expanded .panel-header .panel-icon { display: inline; }
+  .variables-panel.expanded .panel-toggle { margin-left: auto; }
+  .panel-toggle {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    flex-shrink: 0;
+  }
+  .panel-toggle:hover { color: var(--text-primary); border-color: var(--amber); }
+
+  /* Panel styling */
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .panel-header h2 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--amber);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .panel-header .panel-icon {
+    font-size: 16px;
+  }
+  .panel-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+    line-height: 1.4;
+    font-style: italic;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+  }
+  .panel-section {
+    margin-bottom: 20px;
+  }
+  .panel-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .panel-section-title .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  /* Panel inputs */
+  .var-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .var-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    flex: 1;
+  }
+  .var-input {
+    width: 72px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--amber);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 8px;
+    text-align: right;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    transition: border-color 0.15s;
+  }
+  .var-input:focus {
+    outline: none;
+    border-color: var(--amber);
+  }
+  .var-input.invalid {
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .var-unit {
+    font-size: 11px;
+    color: var(--text-muted);
+    width: 16px;
+    text-align: left;
+    margin-left: 4px;
+  }
+
+  /* Month distribution grid */
+  .month-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+  }
+  .month-total-row {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .month-total-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+  .month-total-value {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .month-total-value.valid { color: var(--green); }
+  .month-total-value.invalid { color: var(--red); }
+
+  /* Pipegen split */
+  .split-display {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    margin-top: 8px;
+  }
+  .split-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+  .split-row .split-val {
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+
+  /* Apply button */
+  .apply-btn {
+    width: 100%;
+    padding: 10px;
+    background: var(--amber);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    transition: all 0.15s;
+    margin-top: 12px;
+  }
+  .apply-btn:hover { background: #d97706; }
+  .apply-btn:active { transform: scale(0.98); }
+  .apply-btn.applied {
+    background: var(--green);
+    color: #fff;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header-left h1 {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  .header-left .subtitle {
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin-top: 4px;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .target-badge {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 14px;
+    text-align: center;
+  }
+  .target-badge .label {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .target-badge .value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--blue-accent);
+  }
+
+  /* Month picker */
+  .month-picker {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .month-pick-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .month-pick-btn:hover { color: var(--text-primary); background: var(--bg-card-hover); }
+  .month-pick-btn.active {
+    background: var(--purple-accent);
+    color: #fff;
+    border-color: var(--purple-accent);
+  }
+
+  /* Toggle buttons */
+  .toggle-bar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .toggle-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .toggle-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+  .toggle-btn.active {
+    background: var(--blue-accent);
+    color: #fff;
+    border-color: var(--blue-accent);
+  }
+
+  /* Basis toggle in panel */
+  .basis-toggle-row {
+    display: flex;
+    gap: 4px;
+  }
+  .basis-btn {
+    flex: 1;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 5px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 500;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .basis-btn:hover { color: var(--text-primary); }
+  .basis-btn.active {
+    background: var(--purple-accent);
+    color: #fff;
+    border-color: var(--purple-accent);
+  }
+
+  /* RAG Matrix */
+  .matrix-container { margin-bottom: 14px; }
+  .matrix-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 3px;
+    max-width: 720px;
+  }
+  .matrix-table th {
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 6px 12px;
+    text-align: center;
+  }
+  .matrix-table th:first-child { text-align: left; }
+  .matrix-table td {
+    background: var(--bg-card);
+    padding: 10px 12px;
+    text-align: center;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 14px;
+    font-weight: 500;
+    position: relative;
+  }
+  .matrix-table td:first-child {
+    text-align: left;
+    cursor: default;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: transparent;
+    padding-left: 4px;
+  }
+  .matrix-table td:hover:not(:first-child) {
+    background: var(--bg-card-hover);
+    transform: scale(1.02);
+  }
+  .matrix-table td.selected {
+    outline: 2px solid var(--blue-accent);
+    outline-offset: -2px;
+  }
+  .matrix-table tr:last-child td {
+    border-top: 2px solid var(--border);
+  }
+  .matrix-table tr:last-child td:first-child {
+    border-top: 2px solid var(--border);
+  }
+
+  /* RAG dots */
+  .rag-dot {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+  }
+  .rag-dot.green { background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,0.4); }
+  .rag-dot.amber { background: var(--amber); box-shadow: 0 0 8px rgba(245,158,11,0.4); }
+  .rag-dot.red { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,0.4); }
+
+  .shortfall-negative { color: var(--red); }
+  .shortfall-positive { color: var(--green); }
+
+  /* Action indicators on RAG dots */
+  .rag-cell-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .action-indicator {
+    position: absolute;
+    left: calc(100% + 3px);
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .action-indicator.open {
+    color: var(--amber);
+    animation: pulse-action 2s ease-in-out infinite;
+  }
+  .action-indicator.complete {
+    color: var(--green);
+  }
+  @keyframes pulse-action {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Matrix + Actions row layout */
+  .matrix-actions-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 14px;
+    align-items: flex-start;
+  }
+  .matrix-side {
+    flex: 0 0 auto;
+    max-width: 620px;
+  }
+  .actions-panel {
+    flex: 1;
+    min-width: 260px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .actions-panel-header {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .actions-panel-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .actions-empty {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-style: italic;
+    padding: 8px 0;
+  }
+  .action-item {
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(51,65,85,0.4);
+  }
+  .action-item:last-child { border-bottom: none; }
+  .action-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .action-owner {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .action-date {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .action-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .action-badge.open {
+    background: rgba(245,158,11,0.15);
+    color: var(--amber);
+  }
+  .action-badge.complete {
+    background: rgba(34,197,94,0.15);
+    color: var(--green);
+  }
+  .action-text {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  /* Focus area legend */
+  .legend {
+    display: flex;
+    gap: 14px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
+
+  /* KPI Cards */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  .kpi-card .kpi-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .kpi-card .kpi-value {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .kpi-card .kpi-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 1px;
+  }
+
+  /* Chart */
+  .chart-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 20px 16px;
+  }
+  .chart-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .chart-subtitle {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+  .chart-canvas-wrapper {
+    position: relative;
+    height: 270px;
+  }
+
+  /* Section labels */
+  .section-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+
+<div class="page-layout">
+
+<!-- ===== MAIN DASHBOARD ===== -->
+<div class="main-content">
+
+<div class="header">
+  <div class="header-left">
+    <div style="display:flex;align-items:center;gap:12px"><a href="index.html" style="color:var(--text-muted);text-decoration:none;font-size:13px;display:flex;align-items:center;gap:4px">&larr; Cockpit</a><h1>MBR Pipeline Review &mdash; Y+1 Closing Horizon</h1></div>
+    <div class="subtitle" id="subtitleText">March 2026 YTD &middot; Pipeline generated in 2026 closing in 2027</div>
+    <div class="month-picker" id="monthPicker"></div>
+  </div>
+  <div class="header-right">
+    <div class="target-badge">
+      <div class="label">Y+1 ACV Target</div>
+      <div class="value" id="badgeAcvTarget">$141.9M</div>
+    </div>
+    <div class="target-badge">
+      <div class="label">2026 Pipegen Target</div>
+      <div class="value" id="badgePipegenTarget">$70.95M</div>
+    </div>
+  </div>
+</div>
+
+<div class="section-label">Pipeline Coverage Matrix</div>
+<div class="toggle-bar">
+  <button class="toggle-btn active" data-mode="rag">RAG Status</button>
+  <button class="toggle-btn" data-mode="variance-pct">Variance %</button>
+  <button class="toggle-btn" data-mode="variance-dollar">Variance $</button>
+  <button class="toggle-btn" data-mode="cumulative">Target vs Actual</button>
+</div>
+
+<div class="matrix-actions-row">
+  <div class="matrix-side">
+    <table class="matrix-table" id="ragMatrix"></table>
+    <div class="legend" id="legendBar"></div>
+  </div>
+  <div class="actions-panel" id="actionsPanel">
+    <div class="actions-panel-header" id="actionsPanelTitle">Cell Actions</div>
+    <div class="actions-panel-sub" id="actionsPanelSub">Click a matrix cell to view actions</div>
+    <div id="actionsPanelBody">
+      <div class="actions-empty">Select a cell to see assigned actions and their status.</div>
+    </div>
+  </div>
+</div>
+
+<div class="kpi-row" id="kpiRow"></div>
+
+<div class="chart-section">
+  <div class="chart-title" id="chartTitle">Select a cell above to view trend</div>
+  <div class="chart-subtitle" id="chartSubtitle">Click any matrix cell to drill down into monthly pipeline trend</div>
+  <div class="chart-canvas-wrapper">
+    <canvas id="trendChart"></canvas>
+  </div>
+</div>
+
+</div><!-- /main-content -->
+
+<!-- ===== VARIABLES PANEL ===== -->
+<div class="variables-panel" id="variablesPanel">
+  <div class="panel-header">
+    <span class="panel-icon">&#9881;</span>
+    <h2>Scenario Variables</h2>
+    <button class="panel-toggle" id="panelToggle" title="Toggle variables panel">&#9654;</button>
+  </div>
+  <div class="panel-body">
+  <div class="panel-note">This panel is not part of the report. Edit values below and click Apply to recalculate the dashboard.</div>
+
+  <!-- Target Basis -->
+  <div class="panel-section">
+    <div class="panel-section-title"><div class="dot" style="background:var(--amber)"></div> Variance &amp; RAG Basis</div>
+    <div class="basis-toggle-row">
+      <button class="basis-btn active" data-basis="ytd">YTD Target</button>
+      <button class="basis-btn" data-basis="annual">Full Year Target</button>
+    </div>
+  </div>
+
+  <!-- RAG Thresholds -->
+  <div class="panel-section">
+    <div class="panel-section-title"><div class="dot" style="background:var(--red)"></div> RAG Thresholds</div>
+    <div class="var-row">
+      <span class="var-label">Region/Product values</span>
+      <input type="number" class="var-input" id="ragRegionProductValue" value="2.0" step="0.25" min="0">
+      <span class="var-unit">%</span>
+    </div>
+    <div class="var-row">
+      <span class="var-label">Region totals</span>
+      <input type="number" class="var-input" id="ragRegionTotal" value="5.0" step="0.5" min="0">
+      <span class="var-unit">%</span>
+    </div>
+    <div class="var-row">
+      <span class="var-label">Product totals</span>
+      <input type="number" class="var-input" id="ragProductTotal" value="4.0" step="0.25" min="0">
+      <span class="var-unit">%</span>
+    </div>
+    <div class="var-row">
+      <span class="var-label">Grand total</span>
+      <input type="number" class="var-input" id="ragGrandTotal" value="11.5" step="0.5" min="0">
+      <span class="var-unit">%</span>
+    </div>
+  </div>
+
+  <!-- Pipegen Split -->
+  <div class="panel-section">
+    <div class="panel-section-title"><div class="dot" style="background:var(--blue-accent)"></div> Pipegen Source Split</div>
+    <div class="var-row">
+      <span class="var-label">2026 Pipegen share of Y+1</span>
+      <input type="number" class="var-input" id="pipegenSplit" value="50" step="5" min="0" max="100">
+      <span class="var-unit">%</span>
+    </div>
+    <div class="split-display" id="splitDisplay"></div>
+  </div>
+
+  <!-- Monthly Distribution -->
+  <div class="panel-section">
+    <div class="panel-section-title"><div class="dot" style="background:var(--purple-accent)"></div> Monthly Pipegen Distribution</div>
+    <div class="month-grid" id="monthGrid"></div>
+    <div class="month-total-row">
+      <span class="month-total-label">Total</span>
+      <span class="month-total-value" id="monthTotal">100.0%</span>
+    </div>
+  </div>
+
+  <button class="apply-btn" id="applyBtn">Apply Changes</button>
+  </div><!-- /panel-body -->
+</div>
+
+</div><!-- /page-layout -->
+
+<script>
+// ===== EDITABLE STATE =====
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const PRODUCTS = ['Axiom','Calypso','Eclipse','Surveillance'];
+const REGIONS = ['EMEA','APAC','AMERS'];
+let currentMonthIdx = 2;
+const MAX_MONTH_IDX = 2;
+const ACV_TARGET = 141900000;
+
+let state = {
+  pipegenSplitPct: 0.50,
+  monthDist: [0.07, 0.07, 0.12, 0.08, 0.08, 0.08, 0.09, 0.09, 0.08, 0.08, 0.08, 0.08],
+  ragThresholds: {
+    'region-product-value': 0.02,
+    'region-total': 0.05,
+    'product-total': 0.04,
+    'grand-total': 0.115
+  }
+};
+
+function getPipegenTarget() {
+  return ACV_TARGET * state.pipegenSplitPct;
+}
+
+const REGION_SPLIT = { EMEA: 0.30, APAC: 0.20, AMERS: 0.50 };
+const PRODUCT_SPLIT = { Axiom: 0.35, Calypso: 0.25, Eclipse: 0.22, Surveillance: 0.18 };
+
+const PERF_MULTIPLIERS = {
+  'EMEA-Axiom':        [0.75, 0.80, 1.05],
+  'EMEA-Calypso':      [0.90, 0.88, 0.95],
+  'EMEA-Eclipse':      [1.05, 1.10, 1.02],
+  'EMEA-Surveillance': [0.60, 0.65, 0.85],
+  'APAC-Axiom':        [0.85, 0.90, 1.15],
+  'APAC-Calypso':      [0.70, 0.72, 0.78],
+  'APAC-Eclipse':      [1.10, 1.05, 0.98],
+  'APAC-Surveillance': [0.95, 0.92, 1.08],
+  'AMERS-Axiom':       [0.92, 0.95, 1.10],
+  'AMERS-Calypso':     [1.05, 1.02, 1.08],
+  'AMERS-Eclipse':     [0.80, 0.78, 0.90],
+  'AMERS-Surveillance':[0.88, 0.85, 0.92],
+};
+
+// ===== ACTIONS DATA =====
+// Keyed by "region-product-monthIdx"
+const ACTIONS = {
+  // === JANUARY (month 0) ===
+  'EMEA-Axiom-0': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Review EMEA Axiom pipeline coverage and identify top 5 deals to accelerate into Q2 close plan.', status: 'complete', date: '2026-01-12' },
+    { owner: 'Marketing EMEA', action: 'Launch Axiom-specific demand gen campaign targeting financial services vertical in DACH region.', status: 'complete', date: '2026-01-15' }
+  ],
+  'EMEA-Surveillance-0': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Conduct pipeline inspection with Surveillance AEs — qualify or kill stalled Stage 2 deals.', status: 'complete', date: '2026-01-18' },
+    { owner: 'Product Strategy', action: 'Prepare competitive displacement playbook for Surveillance vs. incumbent in EMEA market.', status: 'open', date: '2026-01-20' }
+  ],
+  'APAC-Axiom-0': [
+    { owner: 'S. Tanaka (APAC Head)', action: 'Align BDR team on Axiom ICP and increase outbound activity by 30% for Feb.', status: 'complete', date: '2026-01-14' }
+  ],
+  'APAC-Calypso-0': [
+    { owner: 'S. Tanaka (APAC Head)', action: 'Engage partner channel in ANZ to supplement direct Calypso pipeline sourcing.', status: 'open', date: '2026-01-22' },
+    { owner: 'BDR Team APAC', action: 'Run Calypso-focused outbound blitz targeting top 50 accounts in SEA.', status: 'complete', date: '2026-01-16' }
+  ],
+  'AMERS-Eclipse-0': [
+    { owner: 'R. Chen (AMERS Head)', action: 'Reassign 2 senior AEs from Calypso to Eclipse to address pipeline gap in enterprise segment.', status: 'open', date: '2026-01-25' },
+    { owner: 'GTM Coordinator', action: 'Schedule Eclipse product deep-dive for AMERS sales team — address win rate drop in Stage 3+.', status: 'complete', date: '2026-01-10' }
+  ],
+  // === FEBRUARY (month 1) ===
+  'EMEA-Axiom-1': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Escalate 3 stalled enterprise deals to VP-level engagement. Target close by end of Q1.', status: 'open', date: '2026-02-08' }
+  ],
+  'EMEA-Surveillance-1': [
+    { owner: 'Marketing EMEA', action: 'Host Surveillance-focused roundtable event targeting UK public sector pipeline.', status: 'complete', date: '2026-02-12' },
+    { owner: 'BDR Team EMEA', action: 'Increase Surveillance outbound cadences by 40% — focus on competitive displacement accounts.', status: 'open', date: '2026-02-10' }
+  ],
+  'APAC-Calypso-1': [
+    { owner: 'S. Tanaka (APAC Head)', action: 'Review partner-sourced Calypso pipeline quality — 60% of Jan sourced pipe has not progressed.', status: 'open', date: '2026-02-15' }
+  ],
+  'AMERS-Eclipse-1': [
+    { owner: 'R. Chen (AMERS Head)', action: 'Run deal clinic on Eclipse pipeline — focus on conversion from Stage 2 to Stage 3.', status: 'complete', date: '2026-02-05' },
+    { owner: 'Product Strategy', action: 'Fast-track Eclipse integration with ServiceNow — top 3 lost deals cited this gap.', status: 'open', date: '2026-02-18' }
+  ],
+  'AMERS-Surveillance-1': [
+    { owner: 'GTM Coordinator', action: 'Coordinate joint Surveillance + Eclipse cross-sell motion for existing AMERS install base.', status: 'open', date: '2026-02-20' }
+  ],
+  // === MARCH (month 2) ===
+  'EMEA-Axiom-2': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Accelerate Q2 pipeline sourcing — bring forward planned EMEA SKO pipeline generation activities.', status: 'open', date: '2026-03-15' },
+    { owner: 'Marketing EMEA', action: 'Double down on Axiom digital campaign — reallocate budget from underperforming Calypso campaign.', status: 'complete', date: '2026-03-10' }
+  ],
+  'EMEA-Surveillance-2': [
+    { owner: 'J. Morrison (EMEA Head)', action: 'Assign dedicated Surveillance overlay specialist to support EMEA AEs on complex deals.', status: 'open', date: '2026-03-12' },
+    { owner: 'BDR Team EMEA', action: 'Target 20 net-new Surveillance accounts from recent industry conference leads.', status: 'open', date: '2026-03-14' },
+    { owner: 'Product Strategy', action: 'Deliver updated Surveillance ROI calculator for EMEA compliance use cases.', status: 'complete', date: '2026-03-08' }
+  ],
+  'APAC-Calypso-2': [
+    { owner: 'S. Tanaka (APAC Head)', action: 'Escalate partner performance issues — two ANZ partners have zero pipeline contribution YTD.', status: 'open', date: '2026-03-18' },
+    { owner: 'Marketing APAC', action: 'Launch Calypso webinar series targeting mid-market segment in Japan and Korea.', status: 'open', date: '2026-03-20' }
+  ],
+  'AMERS-Eclipse-2': [
+    { owner: 'R. Chen (AMERS Head)', action: 'Weekly deal review cadence for all Eclipse opps >$200K — direct CRO involvement on top 5.', status: 'open', date: '2026-03-05' },
+    { owner: 'Product Strategy', action: 'Release Eclipse competitive battle card update — address new entrant positioning.', status: 'complete', date: '2026-03-03' }
+  ],
+  'AMERS-Surveillance-2': [
+    { owner: 'GTM Coordinator', action: 'Coordinate Surveillance customer reference program — 3 references needed for enterprise pipeline.', status: 'open', date: '2026-03-16' },
+    { owner: 'R. Chen (AMERS Head)', action: 'Evaluate Surveillance territory realignment — current coverage model leaving mid-Atlantic underserved.', status: 'open', date: '2026-03-22' }
+  ]
+};
+
+function getActions(region, product, monthIdx) {
+  const key = `${region}-${product}-${monthIdx}`;
+  return ACTIONS[key] || [];
+}
+
+function getActionStatus(region, product, monthIdx) {
+  const actions = getActions(region, product, monthIdx);
+  if (actions.length === 0) return 'none';
+  return actions.every(a => a.status === 'complete') ? 'complete' : 'open';
+}
+
+// ===== COMPUTATION =====
+function getMonthlyData(region, product) {
+  const rSplit = region === 'Total' ? 1.0 : REGION_SPLIT[region];
+  const pSplit = product === 'Total' ? 1.0 : PRODUCT_SPLIT[product];
+  const baseTarget = getPipegenTarget() * rSplit * pSplit;
+
+  const targets = MONTHS.map((_, i) => Math.round(baseTarget * state.monthDist[i]));
+  const actuals = [];
+
+  for (let i = 0; i <= currentMonthIdx; i++) {
+    if (region === 'Total' && product === 'Total') {
+      let sum = 0;
+      for (const r of REGIONS) for (const p of PRODUCTS) { sum += getMonthlyData(r, p).actuals[i]; }
+      actuals.push(sum);
+    } else if (region === 'Total') {
+      let sum = 0;
+      for (const r of REGIONS) { sum += getMonthlyData(r, product).actuals[i]; }
+      actuals.push(sum);
+    } else if (product === 'Total') {
+      let sum = 0;
+      for (const p of PRODUCTS) { sum += getMonthlyData(region, p).actuals[i]; }
+      actuals.push(sum);
+    } else {
+      const key = `${region}-${product}`;
+      actuals.push(Math.round(targets[i] * PERF_MULTIPLIERS[key][i]));
+    }
+  }
+  return { targets, actuals };
+}
+
+function getCumulativeData(region, product) {
+  const { targets, actuals } = getMonthlyData(region, product);
+  const cumTargets = [], cumActuals = [];
+  let tSum = 0, aSum = 0;
+  for (let i = 0; i < 12; i++) {
+    tSum += targets[i];
+    cumTargets.push(tSum);
+    if (i <= currentMonthIdx) { aSum += actuals[i]; cumActuals.push(aSum); }
+  }
+  return { targets, actuals, cumTargets, cumActuals };
+}
+
+// Cache grand total data per render cycle
+let _grandTotalCache = null;
+function getGrandTotal() {
+  if (!_grandTotalCache) _grandTotalCache = getCumulativeData('Total', 'Total');
+  return _grandTotalCache;
+}
+function invalidateGrandTotal() { _grandTotalCache = null; }
+
+function getRAG(region, product) {
+  const data = getCumulativeData(region, product);
+  const cumTarget = data.cumTargets[currentMonthIdx];
+  const cumActual = data.cumActuals[currentMonthIdx];
+  const shortfall = Math.max(0, cumTarget - cumActual);
+  const surplus = Math.max(0, cumActual - cumTarget);
+
+  // All % expressed against grand total denominator
+  const grand = getGrandTotal();
+  const grandYtdTarget = grand.cumTargets[currentMonthIdx];
+  const grandAnnualTarget = grand.cumTargets[11];
+
+  const shortfallPct = grandYtdTarget > 0 ? shortfall / grandYtdTarget : 0;
+  const surplusPct = grandYtdTarget > 0 ? surplus / grandYtdTarget : 0;
+  const shortfallPctAnnual = grandAnnualTarget > 0 ? shortfall / grandAnnualTarget : 0;
+  const surplusPctAnnual = grandAnnualTarget > 0 ? surplus / grandAnnualTarget : 0;
+
+  let scope;
+  if (region === 'Total' && product === 'Total') scope = 'grand-total';
+  else if (region === 'Total') scope = 'product-total';   // Total column = product totals
+  else if (product === 'Total') scope = 'region-total';   // Total row = region totals
+  else scope = 'region-product-value';
+
+  // RAG uses whichever basis is selected (YTD or annual)
+  const activePct = pctBasis === 'annual' ? shortfallPctAnnual : shortfallPct;
+  const threshold = state.ragThresholds[scope];
+  let rag = 'green';
+  if (shortfall > 0 && activePct > threshold) rag = 'red';
+  else if (shortfall > 0) rag = 'amber';
+
+  const fullYearTarget = data.cumTargets[11];
+
+  return { rag, shortfall, shortfallPct, shortfallPctAnnual, surplus, surplusPct, surplusPctAnnual, cumTarget, cumActual, fullYearTarget, scope };
+}
+
+// ===== RENDERING =====
+let currentMode = 'rag';
+let pctBasis = 'ytd'; // 'ytd' or 'annual'
+let selectedRegion = null;
+let selectedProduct = null;
+let trendChart = null;
+
+function fmt$(val) {
+  if (Math.abs(val) >= 1e6) return '$' + (val / 1e6).toFixed(1) + 'M';
+  if (Math.abs(val) >= 1e3) return '$' + (val / 1e3).toFixed(0) + 'K';
+  return '$' + val.toFixed(0);
+}
+function fmtPct(val) { return (val * 100).toFixed(1) + '%'; }
+
+function ragColor(rag) {
+  return rag === 'red' ? 'var(--red)' : rag === 'amber' ? 'var(--amber)' : 'var(--green)';
+}
+
+function cellContent(region, product) {
+  const info = getRAG(region, product);
+  const color = ragColor(info.rag);
+  switch (currentMode) {
+    case 'rag': {
+      const aStatus = getActionStatus(region, product, currentMonthIdx);
+      const indicator = aStatus === 'open' ? '<span class="action-indicator open" title="Open actions">&#9654;</span>'
+                      : aStatus === 'complete' ? '<span class="action-indicator complete" title="Actions complete">&#10003;</span>'
+                      : '';
+      return `<span class="rag-cell-wrap"><span class="rag-dot ${info.rag}"></span>${indicator}</span>`;
+    }
+    case 'variance-pct': {
+      const sPct = pctBasis === 'annual' ? info.shortfallPctAnnual : info.shortfallPct;
+      const uPct = pctBasis === 'annual' ? info.surplusPctAnnual : info.surplusPct;
+      const txt = info.surplus > 0 ? `+${fmtPct(uPct)}` : info.shortfall > 0 ? `-${fmtPct(sPct)}` : '0.0%';
+      return `<span style="color:${color}">${txt}</span>`;
+    }
+    case 'variance-dollar': {
+      const txt = info.surplus > 0 ? `+${fmt$(info.surplus)}` : info.shortfall > 0 ? `-${fmt$(info.shortfall)}` : '$0';
+      return `<span style="color:${color}">${txt}</span>`;
+    }
+    case 'cumulative':
+      return `<span style="font-size:12px;color:${color}">${fmt$(info.cumActual)}<br><span style="color:var(--text-muted);font-size:11px">/ ${fmt$(info.cumTarget)}</span></span>`;
+  }
+}
+
+function renderBadges() {
+  document.getElementById('badgeAcvTarget').textContent = fmt$(ACV_TARGET);
+  document.getElementById('badgePipegenTarget').textContent = fmt$(getPipegenTarget());
+}
+
+function renderLegend() {
+  const t = state.ragThresholds;
+  document.getElementById('legendBar').innerHTML = `
+    <div class="legend-item"><div class="legend-swatch" style="background:#3b82f6"></div> Region/Product values: ${(t['region-product-value']*100).toFixed(2)}%</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#8b5cf6"></div> Region totals: ${(t['region-total']*100).toFixed(1)}%</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#f97316"></div> Product totals: ${(t['product-total']*100).toFixed(2)}%</div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#22c55e"></div> Grand total: ${(t['grand-total']*100).toFixed(1)}%</div>
+  `;
+}
+
+function renderMatrix() {
+  invalidateGrandTotal();
+  const allProducts = [...PRODUCTS, 'Total'];
+  const allRegions = [...REGIONS, 'Total'];
+  let html = '<thead><tr><th></th>';
+  for (const r of allRegions) html += `<th>${r}</th>`;
+  html += '</tr></thead><tbody>';
+  for (const p of allProducts) {
+    html += `<tr><td>${p}</td>`;
+    for (const r of allRegions) {
+      const sel = (selectedRegion === r && selectedProduct === p) ? ' selected' : '';
+      const info = getRAG(r, p);
+      const bgTint = info.rag === 'red' ? 'rgba(239,68,68,0.08)' :
+                     info.rag === 'amber' ? 'rgba(245,158,11,0.06)' :
+                     info.rag === 'green' ? 'rgba(34,197,94,0.06)' : '';
+      html += `<td class="${sel}" style="background:${bgTint || 'var(--bg-card)'}" data-region="${r}" data-product="${p}">${cellContent(r, p)}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  document.getElementById('ragMatrix').innerHTML = html;
+  document.querySelectorAll('.matrix-table td[data-region]').forEach(td => {
+    td.addEventListener('click', () => {
+      selectedRegion = td.dataset.region;
+      selectedProduct = td.dataset.product;
+      renderMatrix();
+      renderKPIs();
+      renderChart();
+    });
+  });
+}
+
+function renderKPIs() {
+  const r = selectedRegion || 'Total';
+  const p = selectedProduct || 'Total';
+  const info = getRAG(r, p);
+  const surplus = info.cumActual - info.cumTarget;
+  // % uses grand total denominator, consistent with matrix
+  const displayPct = surplus >= 0
+    ? (pctBasis === 'annual' ? info.surplusPctAnnual : info.surplusPct)
+    : -(pctBasis === 'annual' ? info.shortfallPctAnnual : info.shortfallPct);
+  const basisLabel = pctBasis === 'annual' ? 'of full year total' : 'of total YTD';
+  const label = (r === 'Total' && p === 'Total') ? 'All Regions / All Products' :
+                r === 'Total' ? `All Regions / ${p}` :
+                p === 'Total' ? `${r} / All Products` : `${r} / ${p}`;
+  document.getElementById('kpiRow').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">YTD Quality Pipeline</div>
+      <div class="kpi-value">${fmt$(info.cumActual)}</div>
+      <div class="kpi-sub">${label}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">YTD Target</div>
+      <div class="kpi-value">${fmt$(info.cumTarget)}</div>
+      <div class="kpi-sub">Through ${MONTHS[currentMonthIdx]}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Variance</div>
+      <div class="kpi-value" style="color:${ragColor(info.rag)}">${surplus >= 0 ? '+' : ''}${fmt$(surplus)}</div>
+      <div class="kpi-sub" style="color:${ragColor(info.rag)}">${displayPct >= 0 ? '+' : ''}${fmtPct(displayPct)} ${basisLabel}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Status</div>
+      <div class="kpi-value" style="color:var(--${info.rag})">
+        ${info.rag === 'green' ? 'On Track' : info.rag === 'amber' ? 'At Risk' : 'Behind'}
+      </div>
+      <div class="kpi-sub">Threshold: ${fmtPct(state.ragThresholds[info.scope])}</div>
+    </div>
+  `;
+}
+
+function renderActionsPanel() {
+  const r = selectedRegion;
+  const p = selectedProduct;
+  const titleEl = document.getElementById('actionsPanelTitle');
+  const subEl = document.getElementById('actionsPanelSub');
+  const bodyEl = document.getElementById('actionsPanelBody');
+
+  if (!r || !p) {
+    titleEl.textContent = 'Cell Actions';
+    subEl.textContent = 'Click a matrix cell to view actions';
+    bodyEl.innerHTML = '<div class="actions-empty">Select a cell to see assigned actions and their status.</div>';
+    return;
+  }
+
+  const label = (r === 'Total' && p === 'Total') ? 'All Regions / All Products' :
+                r === 'Total' ? `All Regions / ${p}` :
+                p === 'Total' ? `${r} / All Products` : `${r} / ${p}`;
+
+  const actions = getActions(r, p, currentMonthIdx);
+  titleEl.textContent = `Actions: ${label}`;
+  subEl.textContent = `${MONTHS[currentMonthIdx]} 2026`;
+
+  if (actions.length === 0) {
+    bodyEl.innerHTML = '<div class="actions-empty">No actions recorded for this cell and month.</div>';
+    return;
+  }
+
+  bodyEl.innerHTML = actions.map(a => `
+    <div class="action-item">
+      <div class="action-item-header">
+        <span class="action-owner">${a.owner}</span>
+        <span class="action-badge ${a.status}">${a.status}</span>
+      </div>
+      <div class="action-text">${a.action}</div>
+      <div class="action-date">${a.date}</div>
+    </div>
+  `).join('');
+}
+
+function renderChart() {
+  const r = selectedRegion || 'Total';
+  const p = selectedProduct || 'Total';
+  const data = getCumulativeData(r, p);
+  const label = (r === 'Total' && p === 'Total') ? 'All Regions / All Products' :
+                r === 'Total' ? `All Regions / ${p}` :
+                p === 'Total' ? `${r} / All Products` : `${r} / ${p}`;
+
+  document.getElementById('chartTitle').textContent = `${label} — Monthly Pipeline Trend`;
+  document.getElementById('chartSubtitle').textContent = `Quality-weighted pipeline generation vs cumulative target (Y+1 closing horizon)`;
+
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  const targetBars = data.targets;
+  const actualBars = data.targets.map((_, i) => i <= currentMonthIdx ? data.actuals[i] : null);
+  const cumTargetLine = data.cumTargets;
+  const cumActualLine = data.cumTargets.map((_, i) => i <= currentMonthIdx ? data.cumActuals[i] : null);
+
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: MONTHS,
+      datasets: [
+        {
+          label: 'Monthly Target', data: targetBars,
+          backgroundColor: 'rgba(59,130,246,0.25)', borderColor: 'rgba(59,130,246,0.5)',
+          borderWidth: 1, borderRadius: 3, order: 3
+        },
+        {
+          label: 'Monthly Actual', data: actualBars,
+          backgroundColor: actualBars.map((v, i) => v === null ? 'transparent' : v >= targetBars[i] ? 'rgba(34,197,94,0.6)' : 'rgba(239,68,68,0.6)'),
+          borderColor: actualBars.map((v, i) => v === null ? 'transparent' : v >= targetBars[i] ? '#22c55e' : '#ef4444'),
+          borderWidth: 1, borderRadius: 3, order: 2
+        },
+        {
+          label: 'Cumulative Target', data: cumTargetLine, type: 'line',
+          borderColor: '#3b82f6', backgroundColor: 'transparent',
+          borderWidth: 2, borderDash: [6, 3], pointRadius: 3, pointBackgroundColor: '#3b82f6',
+          tension: 0.3, yAxisID: 'yCum', order: 1
+        },
+        {
+          label: 'Cumulative Actual', data: cumActualLine, type: 'line',
+          borderColor: '#f1f5f9', backgroundColor: 'transparent',
+          borderWidth: 2.5, pointRadius: 4,
+          pointBackgroundColor: cumActualLine.map((v, i) => v === null ? 'transparent' : v >= cumTargetLine[i] ? '#22c55e' : '#ef4444'),
+          tension: 0.3, yAxisID: 'yCum', order: 0
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#94a3b8', font: { size: 12 }, usePointStyle: true, padding: 16 } },
+        tooltip: {
+          backgroundColor: '#1e293b', titleColor: '#f1f5f9', bodyColor: '#94a3b8',
+          borderColor: '#334155', borderWidth: 1,
+          callbacks: { label: c => c.raw === null ? null : c.dataset.label + ': ' + fmt$(c.raw) }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(51,65,85,0.5)' } },
+        y: {
+          position: 'left',
+          title: { display: true, text: 'Monthly ($)', color: '#64748b' },
+          ticks: { color: '#64748b', callback: v => fmt$(v) },
+          grid: { color: 'rgba(51,65,85,0.3)' }
+        },
+        yCum: {
+          position: 'right',
+          title: { display: true, text: 'Cumulative ($)', color: '#64748b' },
+          ticks: { color: '#64748b', callback: v => fmt$(v) },
+          grid: { drawOnChartArea: false }
+        }
+      }
+    }
+  });
+  renderActionsPanel();
+}
+
+// ===== VARIABLES PANEL =====
+function initPanel() {
+  // Month grid
+  const grid = document.getElementById('monthGrid');
+  grid.innerHTML = '';
+  MONTHS.forEach((m, i) => {
+    const row = document.createElement('div');
+    row.className = 'var-row';
+    row.innerHTML = `
+      <span class="var-label">${m}</span>
+      <input type="number" class="var-input month-input" data-idx="${i}" value="${(state.monthDist[i]*100).toFixed(1)}" step="0.5" min="0" max="100">
+      <span class="var-unit">%</span>
+    `;
+    grid.appendChild(row);
+  });
+
+  // Live update month total
+  grid.querySelectorAll('.month-input').forEach(inp => {
+    inp.addEventListener('input', updateMonthTotal);
+  });
+
+  updateMonthTotal();
+  updateSplitDisplay();
+
+  // Live update split display when split % changes
+  document.getElementById('pipegenSplit').addEventListener('input', updateSplitDisplay);
+}
+
+function updateMonthTotal() {
+  let total = 0;
+  document.querySelectorAll('.month-input').forEach(inp => {
+    total += parseFloat(inp.value) || 0;
+  });
+  const el = document.getElementById('monthTotal');
+  el.textContent = total.toFixed(1) + '%';
+  el.className = 'month-total-value ' + (Math.abs(total - 100) < 0.05 ? 'valid' : 'invalid');
+}
+
+function updateSplitDisplay() {
+  const pct = (parseFloat(document.getElementById('pipegenSplit').value) || 50) / 100;
+  const pipegenTarget = ACV_TARGET * pct;
+  const remainder = ACV_TARGET - pipegenTarget;
+  document.getElementById('splitDisplay').innerHTML = `
+    <div class="split-row"><span>ACV Target 2027</span><span class="split-val">${fmt$(ACV_TARGET)}</span></div>
+    <div class="split-row"><span>2026 Pipegen (${(pct*100).toFixed(0)}%)</span><span class="split-val">${fmt$(pipegenTarget)}</span></div>
+    <div class="split-row"><span>2027 Pipegen (${((1-pct)*100).toFixed(0)}%)</span><span class="split-val">${fmt$(remainder)}</span></div>
+  `;
+}
+
+// Apply button
+document.getElementById('applyBtn').addEventListener('click', () => {
+  // Read RAG thresholds
+  state.ragThresholds['region-product-value'] = (parseFloat(document.getElementById('ragRegionProductValue').value) || 1.25) / 100;
+  state.ragThresholds['region-total'] = (parseFloat(document.getElementById('ragRegionTotal').value) || 5) / 100;
+  state.ragThresholds['product-total'] = (parseFloat(document.getElementById('ragProductTotal').value) || 3.75) / 100;
+  state.ragThresholds['grand-total'] = (parseFloat(document.getElementById('ragGrandTotal').value) || 15) / 100;
+
+  // Read pipegen split
+  state.pipegenSplitPct = (parseFloat(document.getElementById('pipegenSplit').value) || 50) / 100;
+
+  // Read month distribution
+  const newDist = [];
+  document.querySelectorAll('.month-input').forEach(inp => {
+    newDist.push((parseFloat(inp.value) || 0) / 100);
+  });
+  // Normalize if not exactly 1.0
+  const distSum = newDist.reduce((a, b) => a + b, 0);
+  if (distSum > 0) {
+    state.monthDist = newDist.map(v => v / distSum);
+  }
+
+  // Re-render everything
+  renderBadges();
+  renderLegend();
+  renderMatrix();
+  renderKPIs();
+  renderChart();
+
+  // Flash confirmation
+  const btn = document.getElementById('applyBtn');
+  btn.textContent = 'Applied!';
+  btn.classList.add('applied');
+  setTimeout(() => {
+    btn.textContent = 'Apply Changes';
+    btn.classList.remove('applied');
+  }, 1200);
+});
+
+// Toggle buttons
+document.querySelectorAll('.toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    renderMatrix();
+  });
+});
+
+// Panel collapse toggle
+document.getElementById('panelToggle').addEventListener('click', () => {
+  const panel = document.getElementById('variablesPanel');
+  const btn = document.getElementById('panelToggle');
+  panel.classList.toggle('expanded');
+  btn.innerHTML = panel.classList.contains('expanded') ? '&#9664;' : '&#9654;';
+});
+
+// Basis toggle (in variables panel) — applies immediately, no Apply needed
+document.querySelectorAll('.basis-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.basis-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    pctBasis = btn.dataset.basis;
+    renderLegend();
+    renderMatrix();
+    renderKPIs();
+    renderChart();
+  });
+});
+
+// Month picker
+function renderMonthPicker() {
+  const picker = document.getElementById('monthPicker');
+  picker.innerHTML = '<span style="font-size:11px;color:var(--text-muted);margin-right:4px">YTD as of:</span>';
+  for (let i = 0; i <= MAX_MONTH_IDX; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'month-pick-btn' + (i === currentMonthIdx ? ' active' : '');
+    btn.textContent = MONTHS[i];
+    btn.addEventListener('click', () => {
+      currentMonthIdx = i;
+      document.getElementById('subtitleText').textContent = `${MONTHS[i]} 2026 YTD \u00b7 Pipeline generated in 2026 closing in 2027`;
+      renderMonthPicker();
+      renderMatrix();
+      renderKPIs();
+      renderChart();
+    });
+    picker.appendChild(btn);
+  }
+}
+
+// ===== INIT =====
+selectedRegion = 'Total';
+selectedProduct = 'Total';
+initPanel();
+renderMonthPicker();
+renderBadges();
+renderLegend();
+renderMatrix();
+renderKPIs();
+renderChart();
+</script>
+</body>
+</html>
